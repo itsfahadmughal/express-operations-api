@@ -1,0 +1,99 @@
+openapi: 3.1.0
+info:
+  title: Operations Request API
+  version: 1.0.0
+  description: Synthetic demo. Fixture bearer tokens are not production authentication.
+servers:
+  - url: http://localhost:3000
+security:
+  - demoBearer: []
+paths:
+  /health:
+    get:
+      security: []
+      responses:
+        '200': {description: Process health}
+  /v1/requests:
+    get:
+      parameters:
+        - name: status
+          in: query
+          schema: {$ref: '#/components/schemas/Status'}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+        - name: offset
+          in: query
+          schema: {type: integer, minimum: 0, maximum: 10000, default: 0}
+      responses:
+        '200': {description: Tenant-scoped page of requests}
+        '400': {description: Invalid query}
+        '401': {description: Invalid token}
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [title, description]
+              properties:
+                title: {type: string, minLength: 3, maxLength: 120}
+                description: {type: string, minLength: 1, maxLength: 2000}
+      responses:
+        '201':
+          description: Request created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Request'}
+        '400': {description: Invalid input}
+        '401': {description: Invalid token}
+  /v1/requests/{id}:
+    parameters: [&id {name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    get:
+      responses:
+        '200':
+          description: Request detail
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Request'}
+        '401': {description: Invalid token}
+        '404': {description: Missing or other tenant request}
+  /v1/requests/{id}/status:
+    parameters: [*id]
+    patch:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status]
+              properties:
+                status: {$ref: '#/components/schemas/Status'}
+      responses:
+        '200': {description: Status advanced}
+        '400': {description: Invalid input}
+        '401': {description: Invalid token}
+        '403': {description: Manager role required}
+        '404': {description: Missing or other tenant request}
+        '409': {description: Invalid or concurrent transition}
+components:
+  securitySchemes:
+    demoBearer: {type: http, scheme: bearer}
+  schemas:
+    Status:
+      type: string
+      enum: [open, in_review, resolved]
+    Request:
+      type: object
+      required: [id, tenant, title, description, status, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        tenant: {type: string}
+        title: {type: string}
+        description: {type: string}
+        status: {$ref: '#/components/schemas/Status'}
+        createdAt: {type: string, format: date-time}
